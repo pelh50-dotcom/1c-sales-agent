@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ app_title }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['IBM Plex Sans', 'ui-sans-serif', 'system-ui'],
+            display: ['Space Grotesk', 'ui-sans-serif', 'system-ui'],
+          },
+          colors: {
+            ink: '#10243e',
+            clay: '#d96b42',
+            pine: '#0d6b61',
+            mist: '#edf3f1',
+            sand: '#fff8ef',
+            line: '#c9d7d1',
+          },
+          boxShadow: {
+            panel: '0 18px 48px rgba(16, 36, 62, 0.12)',
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    body {
+      background:
+        radial-gradient(circle at top left, rgba(217, 107, 66, 0.18), transparent 26rem),
+        radial-gradient(circle at top right, rgba(13, 107, 97, 0.18), transparent 22rem),
+        linear-gradient(180deg, #f8fbfa 0%, #edf3f1 100%);
+    }
+    .panel {
+      border: 1px solid rgba(16, 36, 62, 0.08);
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(10px);
+    }
+    .mail-row[data-selected="true"] {
+      border-color: rgba(13, 107, 97, 0.48);
+      background: rgba(13, 107, 97, 0.08);
+    }
+    .field-label {
+      font-size: 0.75rem;
+      line-height: 1rem;
+      color: rgba(16, 36, 62, 0.68);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+  </style>
+</head>
+<body class="font-sans text-ink">
+  <main class="mx-auto max-w-[1600px] px-4 py-4 md:px-6 md:py-6">
+    <section class="panel mb-4 overflow-hidden rounded-lg shadow-panel">
+      <div class="grid gap-6 px-5 py-5 md:grid-cols-[1.6fr_1fr] md:px-8">
+        <div>
+          <p class="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-pine">Браузерная рабочая консоль</p>
+          <h1 class="font-display text-3xl font-bold leading-tight md:text-5xl">{{ app_title }}</h1>
+          <p class="mt-4 max-w-3xl text-sm leading-6 text-ink/75 md:text-base">
+            Русскоязычный кабинет для сервиса 1С: подключаем почту через API, подтягиваем письма из Gmail, Microsoft 365 или Яндекс.Почты,
+            анализируем сигналы по лидам, готовим безопасный ответ и выполняем действия без переключения между сервисами.
+          </p>
+        </div>
+        <div class="rounded-lg border border-ink/10 bg-ink px-5 py-5 text-white">
+          <div class="flex items-start justify-between gap-3">
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">API и доступ</p>
+            <button id="logout-btn" class="rounded-md border border-white/20 px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-white transition hover:border-white/40" type="button">Выйти</button>
+          </div>
+          <div class="mt-4 grid gap-3 text-sm">
+            <a class="rounded-md bg-white px-4 py-2 font-medium text-ink transition hover:bg-sand" href="/docs">Swagger / OpenAPI</a>
+            <a class="rounded-md border border-white/20 px-4 py-2 font-medium transition hover:border-white/40" href="/health">Проверка здоровья сервиса</a>
+            <p class="pt-2 text-white/70">Backend: <span class="font-medium">{{ api_title }}</span></p>
+            <p class="text-white/70">Сессия: <span class="font-medium">{{ current_username or '—' }}</span></p>
+            <p class="text-xs leading-5 text-white/60">Вход защищен паролем, TOTP-кодом и серверной сессией с ограничением попыток.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="status-bar" class="mb-4 hidden rounded-lg px-4 py-3 text-sm font-medium shadow-panel"></div>
+
+    <section class="grid gap-4 xl:grid-cols-[360px_minmax(0,1fr)_minmax(0,1.05fr)]">
+      <aside class="space-y-4">
+        <section class="panel rounded-lg p-4 shadow-panel">
+          <div class="mb-4 flex items-center justify-between">
+            <div>
+              <h2 class="font-display text-xl font-semibold">Профиль компании</h2>
+              <p class="mt-1 text-sm text-ink/65">Используется для генерации ответов клиентам.</p>
+            </div>
+            <span id="company-status" class="rounded-full bg-mist px-3 py-1 text-xs font-semibold text-pine">Не сохранен</span>
+          </div>
+          <form id="company-form" class="space-y-3">
+            <div>
+              <label class="field-label" for="company_name">Компания</label>
+              <input id="company_name" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" required>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <div>
+                <label class="field-label" for="manager_name">Менеджер</label>
+                <input id="manager_name" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" required>
+              </div>
+              <div>
+                <label class="field-label" for="manager_position">Должность</label>
+                <input id="manager_position" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" required>
+              </div>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <div>
+                <label class="field-label" for="manager_phone">Телефон</label>
+                <input id="manager_phone" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" required>
+              </div>
+              <div>
+                <label class="field-label" for="manager_email">Email</label>
+                <input id="manager_email" type="email" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" required>
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="manager_messenger">Мессенджер</label>
+              <input id="manager_messenger" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+            </div>
+            <div>
+              <label class="field-label" for="website">Сайт</label>
+              <input id="website" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+            </div>
+            <div>
+              <label class="field-label" for="short_description">Короткое описание</label>
+              <textarea id="short_description" rows="3" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm"></textarea>
+            </div>
+            <div>
+              <label class="field-label" for="service_scope">Контур услуг</label>
+              <textarea id="service_scope" rows="3" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" placeholder="1С:Фреш, 1С:КП, ЭДО, аудит, обновления"></textarea>
+            </div>
+            <button class="w-full rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-pine" type="submit">Сохранить профиль</button>
+          </form>
+        </section>
+
+        <section class="panel rounded-lg p-4 shadow-panel">
+          <div class="mb-4 flex items-center justify-between">
+            <div>
+              <h2 class="font-display text-xl font-semibold">Ящик отправки</h2>
+              <p class="mt-1 text-sm text-ink/65">Отдельный адрес, с которого агент отправляет подготовленные письма.</p>
+            </div>
+            <span id="outbound-mailbox-status" class="rounded-full bg-mist px-3 py-1 text-xs font-semibold text-pine">Не настроен</span>
+          </div>
+          <form id="outbound-mailbox-form" class="space-y-3">
+            <div>
+              <label class="field-label" for="outbound_mailbox_name">Название ящика</label>
+              <input id="outbound_mailbox_name" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" placeholder="1C Sales Sender" required>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <div>
+                <label class="field-label" for="outbound_sender_email">Email отправителя</label>
+                <input id="outbound_sender_email" type="email" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" placeholder="sales@example.ru" required>
+              </div>
+              <div>
+                <label class="field-label" for="outbound_sender_name">Имя отправителя</label>
+                <input id="outbound_sender_name" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" placeholder="Отдел сопровождения 1С">
+              </div>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <div>
+                <label class="field-label" for="outbound_smtp_host">SMTP host</label>
+                <input id="outbound_smtp_host" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" placeholder="smtp.yandex.ru" required>
+              </div>
+              <div>
+                <label class="field-label" for="outbound_smtp_port">SMTP port</label>
+                <input id="outbound_smtp_port" type="number" min="1" max="65535" value="465" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" required>
+              </div>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <div>
+                <label class="field-label" for="outbound_smtp_username">SMTP login</label>
+                <input id="outbound_smtp_username" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" placeholder="sales@example.ru" required>
+              </div>
+              <div>
+                <label class="field-label" for="outbound_smtp_password">SMTP password</label>
+                <input id="outbound_smtp_password" type="password" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" required>
+              </div>
+            </div>
+            <label class="flex items-center gap-2 rounded-md border border-line bg-mist px-3 py-2 text-sm text-ink/80">
+              <input id="outbound_use_ssl" type="checkbox" checked class="size-4 rounded border-line text-pine">
+              Использовать SSL
+            </label>
+            <label class="flex items-center gap-2 rounded-md border border-line bg-mist px-3 py-2 text-sm text-ink/80">
+              <input id="outbound_use_starttls" type="checkbox" class="size-4 rounded border-line text-pine">
+              Использовать STARTTLS
+            </label>
+            <label class="flex items-center gap-2 rounded-md border border-line bg-mist px-3 py-2 text-sm text-ink/80">
+              <input id="outbound_is_default" type="checkbox" checked class="size-4 rounded border-line text-pine">
+              Сделать ящиком по умолчанию
+            </label>
+            <button class="w-full rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-pine" type="submit">Сохранить ящик отправки</button>
+          </form>
+        </section>
+
+        <section class="panel rounded-lg p-4 shadow-panel">
+          <div class="mb-4">
+            <h2 class="font-display text-xl font-semibold">Подключение почты</h2>
+            <p class="mt-1 text-sm text-ink/65">Для Gmail и Microsoft 365 используем access token. Для Яндекс.Почты доступны OAuth и режим с email ящика и паролем приложения.</p>
+          </div>
+          <form id="mail-form" class="space-y-3">
+            <div>
+              <label class="field-label" for="provider">Провайдер</label>
+              <select id="provider" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+                <option value="gmail">Gmail API</option>
+                <option value="microsoft">Microsoft 365 / Graph</option>
+                <option value="yandex">Яндекс.Почта</option>
+              </select>
+            </div>
+            <div id="yandex-auth-mode-group" class="hidden">
+              <label class="field-label">Способ подключения Яндекс.Почты</label>
+              <div class="mt-1 grid grid-cols-2 gap-2">
+                <label class="flex items-center gap-2 rounded-md border border-line bg-white px-3 py-2 text-sm font-medium text-ink">
+                  <input id="yandex_auth_mode_oauth" name="yandex_auth_mode" type="radio" value="oauth" class="size-4" {% if yandex_oauth_enabled %}checked{% endif %}>
+                  OAuth
+                </label>
+                <label class="flex items-center gap-2 rounded-md border border-line bg-white px-3 py-2 text-sm font-medium text-ink">
+                  <input id="yandex_auth_mode_password" name="yandex_auth_mode" type="radio" value="app_password" class="size-4" {% if not yandex_oauth_enabled %}checked{% endif %}>
+                  Пароль приложения
+                </label>
+              </div>
+            </div>
+            <div id="yandex-oauth-cta" class="hidden rounded-md border border-dashed border-line bg-mist px-3 py-3">
+              <p class="text-sm leading-6 text-ink/75">
+                Можно войти через Яндекс в браузере и автоматически подставить OAuth-токен в кабинет.
+              </p>
+              <button
+                id="yandex-oauth-btn"
+                type="button"
+                class="mt-3 w-full rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-pine"
+                {% if not yandex_oauth_enabled %}disabled{% endif %}
+              >
+                Войти через Яндекс
+              </button>
+              {% if not yandex_oauth_enabled %}
+              <p class="mt-2 text-xs leading-5 text-clay">Yandex OAuth пока не настроен на сервере. Можно использовать пароль приложения.</p>
+              {% endif %}
+            </div>
+            <div id="mail-login-group" class="hidden">
+              <label class="field-label" for="mail_login">Email ящика</label>
+              <input id="mail_login" type="email" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" placeholder="mail@yandex.ru">
+            </div>
+            <div>
+              <label class="field-label" id="secret-label" for="access_token">Access token</label>
+              <input id="access_token" type="password" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" required>
+              <p id="secret-hint" class="mt-2 text-xs leading-5 text-ink/55">Токен используется только для текущих действий и не хранится на сервере.</p>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <div>
+                <label class="field-label" for="query">Фильтр</label>
+                <input id="query" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm" placeholder="например, фреш или сопровождение">
+              </div>
+              <div>
+                <label class="field-label" for="limit">Лимит</label>
+                <input id="limit" type="number" min="1" max="100" value="{{ default_limit }}" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+              </div>
+            </div>
+            <label class="flex items-center gap-2 rounded-md border border-line bg-mist px-3 py-2 text-sm text-ink/80">
+              <input id="unread_only" type="checkbox" class="size-4 rounded border-line text-pine">
+              Только непрочитанные письма
+            </label>
+            <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+              <button class="rounded-md border border-ink/15 bg-white px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-pine hover:text-pine" type="button" id="test-connection-btn">Проверить подключение</button>
+              <button class="rounded-md bg-clay px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-pine" type="submit">Синхронизировать письма</button>
+            </div>
+          </form>
+          <div class="mt-4 rounded-md border border-dashed border-line px-3 py-3 text-sm text-ink/65" id="mail-connection-hint">
+            После проверки здесь появится информация о почтовом ящике.
+          </div>
+          <div class="mt-5 border-t border-line/80 pt-5">
+            <div class="mb-3">
+              <h3 class="font-display text-lg font-semibold">Пакетная обработка</h3>
+              <p class="mt-1 text-sm text-ink/65">Агент сам синхронизирует письма, раскладывает их на регистрация, переход, ручной разбор и шум, создает лидов и готовит исходящие черновики.</p>
+            </div>
+            <form id="batch-form" class="space-y-3">
+              <div>
+                <label class="field-label" for="batch_outbound_mailbox_id">Отдельный ящик отправки</label>
+                <select id="batch_outbound_mailbox_id" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-sm">
+                  <option value="">Не выбран</option>
+                </select>
+              </div>
+              <label class="flex items-center gap-2 rounded-md border border-line bg-mist px-3 py-2 text-sm text-ink/80">
+                <input id="batch_create_leads" type="checkbox" checked class="size-4 rounded border-line text-pine">
+                Создавать или привязывать лидов автоматически
+              </label>
+              <label class="flex items-center gap-2 rounded-md border border-line bg-mist px-3 py-2 text-sm text-ink/80">
+                <input id="batch_auto_send" type="checkbox" class="size-4 rounded border-line text-pine">
+                Сразу отправлять письма с отдельного ящика
+              </label>
+              <label class="flex items-center gap-2 rounded-md border border-line bg-mist px-3 py-2 text-sm text-ink/80">
+                <input id="batch_force_reprocess" type="checkbox" class="size-4 rounded border-line text-pine">
+                Пересчитать уже обработанные письма
+              </label>
+              <button id="batch-process-btn" class="w-full rounded-md bg-clay px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-pine" type="submit">Обработать пачку</button>
+            </form>
+            <div id="batch-summary" class="mt-4 rounded-md border border-dashed border-line px-3 py-3 text-sm text-ink/65">
+              После запуска здесь появится сводка по пачке.
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="panel rounded-lg p-4 shadow-panel">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-semibold">Входящие письма</h2>
+            <p class="mt-1 text-sm text-ink/65">Выберите письмо, чтобы открыть содержимое, анализ и действия.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="mailbox-select" class="rounded-md border border-line bg-white px-3 py-2 text-sm">
+              <option value="">Все ящики</option>
+            </select>
+            <button id="reload-messages-btn" class="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm font-semibold transition hover:border-pine hover:text-pine" type="button">Обновить список</button>
+          </div>
+        </div>
+        <div id="messages-empty" class="rounded-lg border border-dashed border-line bg-mist/70 px-4 py-10 text-center text-sm text-ink/65">
+          Пока нет синхронизированных писем. Подключите почту и выполните синхронизацию.
+        </div>
+        <div id="messages-list" class="space-y-2"></div>
+      </section>
+
+      <section class="space-y-4">
+        <section class="panel rounded-lg p-4 shadow-panel">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display text-xl font-semibold">Карточка письма</h2>
+              <p class="mt-1 text-sm text-ink/65">Полный контекст письма и прямые действия.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="analyze-btn" class="rounded-md bg-pine px-3 py-2 text-sm font-semibold text-white transition hover:bg-ink" type="button" disabled>Анализировать</button>
+              <button id="mark-read-btn" class="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm font-semibold transition hover:border-pine hover:text-pine" type="button" disabled>Отметить прочитанным</button>
+              <button id="archive-btn" class="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm font-semibold transition hover:border-clay hover:text-clay" type="button" disabled>Архивировать</button>
+              <button id="create-lead-btn" class="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm font-semibold transition hover:border-ink hover:bg-ink hover:text-white" type="button" disabled>Создать лида</button>
+            </div>
+          </div>
+          <div id="message-card-empty" class="rounded-lg border border-dashed border-line bg-mist/70 px-4 py-10 text-center text-sm text-ink/65">
+            Выберите письмо слева, чтобы открыть его содержимое.
+          </div>
+          <div id="message-card" class="hidden space-y-4">
+            <div class="grid gap-4 md:grid-cols-2">
+              <div class="rounded-md bg-sand px-4 py-3">
+                <p class="field-label">Отправитель</p>
+                <p id="message-from" class="mt-1 text-sm font-medium text-ink"></p>
+              </div>
+              <div class="rounded-md bg-sand px-4 py-3">
+                <p class="field-label">Получено</p>
+                <p id="message-date" class="mt-1 text-sm font-medium text-ink"></p>
+              </div>
+            </div>
+            <div class="rounded-md border border-line bg-white px-4 py-3">
+              <p class="field-label">Тема</p>
+              <p id="message-subject" class="mt-1 text-base font-semibold text-ink"></p>
+            </div>
+            <div class="rounded-md border border-line bg-white px-4 py-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="field-label">Содержимое письма</p>
+                <a id="message-link" class="hidden text-sm font-semibold text-pine hover:text-ink" target="_blank" rel="noreferrer">Открыть в почте</a>
+              </div>
+              <pre id="message-body" class="mt-2 whitespace-pre-wrap font-sans text-sm leading-6 text-ink/85"></pre>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel rounded-lg p-4 shadow-panel">
+          <div class="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display text-xl font-semibold">Разбор и следующий шаг</h2>
+              <p class="mt-1 text-sm text-ink/65">Аналитика агента по письму и черновик ответа.</p>
+            </div>
+            <button id="copy-reply-btn" class="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm font-semibold transition hover:border-pine hover:text-pine" type="button" disabled>Скопировать ответ</button>
+          </div>
+          <div id="analysis-empty" class="rounded-lg border border-dashed border-line bg-mist/70 px-4 py-10 text-center text-sm text-ink/65">
+            После анализа здесь появятся краткая сводка, сигналы, score и предложенный ответ.
+          </div>
+          <div id="analysis-card" class="hidden space-y-4">
+            <div class="grid gap-3 md:grid-cols-3">
+              <div class="rounded-md bg-white px-4 py-3">
+                <p class="field-label">Интент</p>
+                <p id="analysis-intent" class="mt-1 text-sm font-semibold"></p>
+              </div>
+              <div class="rounded-md bg-white px-4 py-3">
+                <p class="field-label">Срочность</p>
+                <p id="analysis-urgency" class="mt-1 text-sm font-semibold"></p>
+              </div>
+              <div class="rounded-md bg-white px-4 py-3">
+                <p class="field-label">Lead score</p>
+                <p id="analysis-score" class="mt-1 text-sm font-semibold"></p>
+              </div>
+            </div>
+            <div class="rounded-md border border-line bg-white px-4 py-3">
+              <p class="field-label">Краткая сводка</p>
+              <p id="analysis-summary" class="mt-2 text-sm leading-6 text-ink/80"></p>
+            </div>
+            <div class="grid gap-4 md:grid-cols-2">
+              <div class="rounded-md border border-line bg-white px-4 py-3">
+                <p class="field-label">Извлеченные сигналы</p>
+                <div id="analysis-signals" class="mt-3 flex flex-wrap gap-2"></div>
+              </div>
+              <div class="rounded-md border border-line bg-white px-4 py-3">
+                <p class="field-label">Чего не хватает</p>
+                <div id="analysis-missing" class="mt-3 flex flex-wrap gap-2"></div>
+              </div>
+            </div>
+            <div class="grid gap-4 md:grid-cols-2">
+              <div class="rounded-md border border-line bg-white px-4 py-3">
+                <p class="field-label">Рекомендуемый следующий шаг</p>
+                <p id="analysis-next-step" class="mt-2 text-sm leading-6 text-ink/80"></p>
+              </div>
+              <div class="rounded-md border border-line bg-white px-4 py-3">
+                <p class="field-label">Действие агента</p>
+                <p id="analysis-action" class="mt-2 text-sm leading-6 text-ink/80"></p>
+              </div>
+            </div>
+            <div class="rounded-md border border-line bg-white px-4 py-3">
+              <p class="field-label">Черновик ответа</p>
+              <textarea id="analysis-reply" rows="8" class="mt-2 w-full rounded-md border border-line bg-sand px-3 py-3 text-sm leading-6 text-ink"></textarea>
+            </div>
+            <div class="rounded-md border border-line bg-white px-4 py-3">
+              <p class="field-label">Черновик лида</p>
+              <pre id="analysis-lead" class="mt-2 whitespace-pre-wrap font-mono text-xs leading-6 text-ink/80"></pre>
+            </div>
+          </div>
+        </section>
+      </section>
+    </section>
+
+    <section class="mt-4 grid gap-4 xl:grid-cols-2">
+      <section class="panel rounded-lg p-4 shadow-panel">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-semibold">Результаты пакетной обработки</h2>
+            <p class="mt-1 text-sm text-ink/65">Последние решения агента по письмам: регистрация, переход, ручной разбор или шум.</p>
+          </div>
+          <button id="reload-processing-results-btn" class="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm font-semibold transition hover:border-pine hover:text-pine" type="button">Обновить</button>
+        </div>
+        <div id="processing-results-empty" class="rounded-lg border border-dashed border-line bg-mist/70 px-4 py-10 text-center text-sm text-ink/65">
+          Результатов пакетной обработки пока нет.
+        </div>
+        <div id="processing-results-list" class="space-y-2"></div>
+      </section>
+
+      <section class="panel rounded-lg p-4 shadow-panel">
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl font-semibold">Очередь исходящих</h2>
+            <p class="mt-1 text-sm text-ink/65">Черновики и отправленные письма с отдельного ящика. Можно дослать вручную из очереди.</p>
+          </div>
+          <button id="reload-outbound-messages-btn" class="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm font-semibold transition hover:border-pine hover:text-pine" type="button">Обновить</button>
+        </div>
+        <div id="outbound-messages-empty" class="rounded-lg border border-dashed border-line bg-mist/70 px-4 py-10 text-center text-sm text-ink/65">
+          Очередь исходящих пока пуста.
+        </div>
+        <div id="outbound-messages-list" class="space-y-2"></div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const csrfToken = {{ csrf_token|tojson }};
+    const yandexOauthEnabled = {{ 'true' if yandex_oauth_enabled else 'false' }};
+    const yandexOauthStartUrl = {{ yandex_oauth_start_url|tojson }};
+    const loginUrl = '/auth/login';
+    const state = {
+      company: null,
+      mailboxes: [],
+      outboundMailboxes: [],
+      processingResults: [],
+      outboundMessages: [],
+      messages: [],
+      selectedMessage: null,
+      analysis: null,
+      batchRun: null,
+      provider: 'gmail',
+      accessToken: '',
+      mailLogin: '',
+      yandexAuthMode: yandexOauthEnabled ? 'oauth' : 'app_password',
+    };
+
+    const ids = (name) => document.getElementById(name);
+
+    async function api(url, options = {}) {
+      const method = (options.method || 'GET').toUpperCase();
+      const response = await fetch(url, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...(method !== 'GET' && method !== 'HEAD' ? { 'X-CSRF-Token': csrfToken } : {}),
+          ...(options.headers || {}),
+        },
+        ...options,
+      });
+      if (response.status === 401 || response.status === 403) {
+        let redirectTo = loginUrl;
+        try {
+          const payload = await response.json();
+          redirectTo = payload.redirect_to || redirectTo;
+        } catch (error) {
+          redirectTo = loginUrl;
+        }
+        window.location.replace(redirectTo);
+        throw new Error('Сессия истекла. Перенаправляю на страницу входа.');
+      }
+      if (!response.ok) {
+        let detail = `HTTP ${response.status}`;
+        try {
+          const payload = await response.json();
+          detail = payload.detail || JSON.stringify(payload);
+        } catch (error) {
+          detail = await response.text();
+        }
+        throw new Error(detail);
+      }
+      if (response.status === 204) {
+        return null;
+      }
+      return response.json();
+    }
+
+    function showStatus(message, kind = 'info') {
+      const bar = ids('status-bar');
+      const classes = {
+        info: 'bg-white text-ink border border-line',
+        success: 'bg-pine text-white',
+        error: 'bg-clay text-white',
+      };
+      bar.className = `mb-4 rounded-lg px-4 py-3 text-sm font-medium shadow-panel ${classes[kind] || classes.info}`;
+      bar.textContent = message;
+      bar.classList.remove('hidden');
+    }
+
+    function fillCompanyForm(company) {
+      ids('company_name').value = company?.company_name || '';
+      ids('manager_name').value = company?.manager_name || '';
+      ids('manager_position').value = company?.manager_position || '';
+      ids('manager_phone').value = company?.manager_phone || '';
+      ids('manager_email').value = company?.manager_email || '';
+      ids('manager_messenger').value = company?.manager_messenger || '';
+      ids('website').value = company?.website || '';
+      ids('short_description').value = company?.short_description || 'сопровождение 1С, сервисы 1С, онбординг, аудит и консультации';
+      ids('service_scope').value = (company?.service_scope || []).join(', ');
+      ids('company-status').textContent = company ? 'Профиль сохранен' : 'Не сохранен';
+    }
+
+    function fillOutboundMailboxForm(mailbox) {
+      ids('outbound_mailbox_name').value = mailbox?.mailbox_name || '';
+      ids('outbound_sender_email').value = mailbox?.sender_email || '';
+      ids('outbound_sender_name').value = mailbox?.sender_name || '';
+      ids('outbound_smtp_host').value = mailbox?.smtp_host || 'smtp.yandex.ru';
+      ids('outbound_smtp_port').value = mailbox?.smtp_port || 465;
+      ids('outbound_smtp_username').value = mailbox?.smtp_username || '';
+      ids('outbound_smtp_password').value = '';
+      ids('outbound_use_ssl').checked = mailbox?.use_ssl ?? true;
+      ids('outbound_use_starttls').checked = mailbox?.use_starttls ?? false;
+      ids('outbound_is_default').checked = mailbox?.is_default ?? true;
+      ids('outbound-mailbox-status').textContent = mailbox ? 'Настроен' : 'Не настроен';
+    }
+
+    function updateMailAuthFields() {
+      const provider = ids('provider').value;
+      const loginGroup = ids('mail-login-group');
+      const yandexModeGroup = ids('yandex-auth-mode-group');
+      const yandexOauthCta = ids('yandex-oauth-cta');
+      const secretLabel = ids('secret-label');
+      const secretHint = ids('secret-hint');
+      const loginInput = ids('mail_login');
+      const secretInput = ids('access_token');
+      const yandexAuthMode = getYandexAuthMode();
+
+      if (provider === 'yandex') {
+        yandexModeGroup.classList.remove('hidden');
+        if (yandexAuthMode === 'oauth') {
+          loginGroup.classList.add('hidden');
+          yandexOauthCta.classList.remove('hidden');
+          loginInput.required = false;
+          secretLabel.textContent = 'OAuth token Яндекса';
+          secretHint.textContent = 'OAuth-токен можно получить кнопкой выше. Он хранится только в текущей сессии браузера и не сохраняется на сервере.';
+          secretInput.placeholder = 'OAuth token Яндекса';
+        } else {
+          loginGroup.classList.remove('hidden');
+          yandexOauthCta.classList.add('hidden');
+          loginInput.required = true;
+          secretLabel.textContent = 'Пароль приложения';
+          secretHint.textContent = 'Для Яндекс.Почты укажите email ящика и пароль приложения IMAP. Эти данные не сохраняются на сервере.';
+          secretInput.placeholder = 'Пароль приложения Яндекса';
+        }
+      } else {
+        yandexModeGroup.classList.add('hidden');
+        yandexOauthCta.classList.add('hidden');
+        loginGroup.classList.add('hidden');
+        loginInput.required = false;
+        secretLabel.textContent = 'Access token';
+        secretHint.textContent = 'Токен используется только для текущих действий и не хранится на сервере.';
+        secretInput.placeholder = provider === 'microsoft' ? 'Bearer token Microsoft Graph' : 'OAuth token Gmail';
+      }
+    }
+
+    function renderMailboxes() {
+      const select = ids('mailbox-select');
+      const currentValue = select.value;
+      select.innerHTML = '<option value="">Все ящики</option>';
+      for (const mailbox of state.mailboxes) {
+        const option = document.createElement('option');
+        option.value = String(mailbox.id);
+        option.textContent = `${mailbox.display_name || mailbox.email} · ${mailbox.provider}`;
+        select.appendChild(option);
+      }
+      select.value = currentValue && state.mailboxes.some((item) => String(item.id) === currentValue) ? currentValue : '';
+    }
+
+    function renderOutboundMailboxOptions() {
+      const select = ids('batch_outbound_mailbox_id');
+      const currentValue = select.value;
+      select.innerHTML = '<option value="">Не выбран</option>';
+      for (const mailbox of state.outboundMailboxes) {
+        const option = document.createElement('option');
+        option.value = String(mailbox.id);
+        option.textContent = `${mailbox.mailbox_name} · ${mailbox.sender_email}${mailbox.is_default ? ' · default' : ''}`;
+        select.appendChild(option);
+      }
+      const defaultMailbox = state.outboundMailboxes.find((item) => item.is_default);
+      select.value = currentValue && state.outboundMailboxes.some((item) => String(item.id) === currentValue)
+        ? currentValue
+        : (defaultMailbox ? String(defaultMailbox.id) : '');
+      fillOutboundMailboxForm(defaultMailbox || null);
+    }
+
+    function renderMessages() {
+      const list = ids('messages-list');
+      const empty = ids('messages-empty');
+      list.innerHTML = '';
+      if (!state.messages.length) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      for (const message of state.messages) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.selected = String(state.selectedMessage?.id === message.id);
+        button.className = 'mail-row w-full rounded-lg border border-line bg-white px-4 py-3 text-left transition hover:border-pine hover:bg-mist';
+        button.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex size-2.5 rounded-full ${message.is_read ? 'bg-line' : 'bg-clay'}"></span>
+                <p class="truncate text-sm font-semibold text-ink">${escapeHtml(message.subject || '(Без темы)')}</p>
+              </div>
+              <p class="mt-1 truncate text-xs uppercase tracking-[0.14em] text-ink/55">${escapeHtml(message.sender_email || message.sender_name || 'Неизвестный отправитель')}</p>
+              <p class="mt-2 line-clamp-2 text-sm leading-6 text-ink/72">${escapeHtml(message.preview || message.body_text || '')}</p>
+            </div>
+            <div class="text-right text-xs text-ink/55">
+              <p>${formatDate(message.received_at)}</p>
+              <p class="mt-2 rounded-full bg-mist px-2 py-1 font-semibold text-pine">${message.analysis_payload ? 'Разобрано' : 'Без анализа'}</p>
+            </div>
+          </div>
+        `;
+        button.addEventListener('click', () => selectMessage(message.id));
+        list.appendChild(button);
+      }
+    }
+
+    function renderSelectedMessage() {
+      const card = ids('message-card');
+      const empty = ids('message-card-empty');
+      const selected = state.selectedMessage;
+      if (!selected) {
+        card.classList.add('hidden');
+        empty.classList.remove('hidden');
+        toggleMessageButtons(false);
+        return;
+      }
+      card.classList.remove('hidden');
+      empty.classList.add('hidden');
+      toggleMessageButtons(true);
+      ids('message-from').textContent = selected.sender_name ? `${selected.sender_name} <${selected.sender_email || ''}>` : (selected.sender_email || 'Неизвестный отправитель');
+      ids('message-date').textContent = formatDate(selected.received_at);
+      ids('message-subject').textContent = selected.subject || '(Без темы)';
+      ids('message-body').textContent = selected.body_text || selected.preview || 'Тело письма недоступно';
+      const link = ids('message-link');
+      if (selected.web_link) {
+        link.href = selected.web_link;
+        link.classList.remove('hidden');
+      } else {
+        link.removeAttribute('href');
+        link.classList.add('hidden');
+      }
+    }
+
+    function renderAnalysis() {
+      const card = ids('analysis-card');
+      const empty = ids('analysis-empty');
+      const analysis = state.analysis;
+      ids('copy-reply-btn').disabled = !analysis?.suggested_reply;
+      if (!analysis) {
+        card.classList.add('hidden');
+        empty.classList.remove('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      empty.classList.add('hidden');
+      ids('analysis-intent').textContent = analysis.intent;
+      ids('analysis-urgency').textContent = analysis.urgency;
+      ids('analysis-score').textContent = `${analysis.lead_score} / 100`;
+      ids('analysis-summary').textContent = analysis.summary;
+      ids('analysis-next-step').textContent = analysis.recommended_next_step;
+      ids('analysis-action').textContent = analysis.suggested_action;
+      ids('analysis-reply').value = analysis.suggested_reply || '';
+      ids('analysis-lead').textContent = JSON.stringify(analysis.lead_draft, null, 2);
+      renderTags(ids('analysis-signals'), analysis.extracted_signals, 'bg-pine/10 text-pine');
+      renderTags(ids('analysis-missing'), analysis.missing_data, 'bg-clay/10 text-clay');
+    }
+
+    function renderProcessingResults() {
+      const list = ids('processing-results-list');
+      const empty = ids('processing-results-empty');
+      list.innerHTML = '';
+      if (!state.processingResults.length) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      for (const item of state.processingResults) {
+        const message = state.messages.find((entry) => entry.id === item.email_message_id);
+        const row = document.createElement('div');
+        row.className = 'rounded-lg border border-line bg-white px-4 py-3';
+        row.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full px-2 py-1 text-xs font-semibold ${triageClass(item.triage_bucket)}">${escapeHtml(item.triage_bucket)}</span>
+                <span class="rounded-full bg-mist px-2 py-1 text-xs font-semibold text-ink/70">${escapeHtml(item.processing_status)}</span>
+              </div>
+              <p class="mt-2 truncate text-sm font-semibold text-ink">${escapeHtml(message?.subject || 'Письмо')}</p>
+              <p class="mt-1 text-sm leading-6 text-ink/75">${escapeHtml(item.triage_reason || item.analysis_summary || '')}</p>
+              <p class="mt-2 text-xs uppercase tracking-[0.14em] text-ink/50">Score ${item.lead_score} · lead ${item.lead_id || '—'}</p>
+            </div>
+          </div>
+        `;
+        list.appendChild(row);
+      }
+    }
+
+    function renderOutboundMessages() {
+      const list = ids('outbound-messages-list');
+      const empty = ids('outbound-messages-empty');
+      list.innerHTML = '';
+      if (!state.outboundMessages.length) {
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      const defaultMailboxId = ids('batch_outbound_mailbox_id').value || '';
+      for (const item of state.outboundMessages) {
+        const row = document.createElement('div');
+        row.className = 'rounded-lg border border-line bg-white px-4 py-3';
+        const canSend = item.status === 'draft' || item.status === 'queued';
+        row.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full px-2 py-1 text-xs font-semibold ${outboundStatusClass(item.status)}">${escapeHtml(item.status)}</span>
+                <span class="rounded-full bg-mist px-2 py-1 text-xs font-semibold text-ink/70">${escapeHtml(item.to_email)}</span>
+              </div>
+              <p class="mt-2 truncate text-sm font-semibold text-ink">${escapeHtml(item.subject || '(Без темы)')}</p>
+              <p class="mt-1 line-clamp-3 text-sm leading-6 text-ink/75">${escapeHtml(item.body || '')}</p>
+            </div>
+            <div class="shrink-0">
+              ${canSend ? `<button data-send-outbound="${item.id}" class="rounded-md border border-ink/15 bg-white px-3 py-2 text-sm font-semibold transition hover:border-pine hover:text-pine" type="button">Отправить</button>` : ''}
+            </div>
+          </div>
+        `;
+        list.appendChild(row);
+      }
+      list.querySelectorAll('[data-send-outbound]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const outboundMessageId = Number(button.getAttribute('data-send-outbound'));
+          sendOutboundMessage(outboundMessageId, defaultMailboxId ? Number(defaultMailboxId) : null).catch((error) => showStatus(error.message, 'error'));
+        });
+      });
+    }
+
+    function renderTags(container, values, className) {
+      container.innerHTML = '';
+      if (!values || !values.length) {
+        container.innerHTML = '<span class="rounded-full bg-mist px-3 py-1 text-xs font-semibold text-ink/65">Нет</span>';
+        return;
+      }
+      for (const value of values) {
+        const item = document.createElement('span');
+        item.className = `rounded-full px-3 py-1 text-xs font-semibold ${className}`;
+        item.textContent = value;
+        container.appendChild(item);
+      }
+    }
+
+    function toggleMessageButtons(enabled) {
+      ids('analyze-btn').disabled = !enabled;
+      ids('mark-read-btn').disabled = !enabled;
+      ids('archive-btn').disabled = !enabled;
+      ids('create-lead-btn').disabled = !enabled;
+    }
+
+    async function bootstrap() {
+      try {
+        await loadCompanyProfile();
+      } catch (error) {
+        fillCompanyForm(null);
+      }
+      await loadOutboundMailboxes();
+      await loadMailboxes();
+      await loadMessages();
+      await loadProcessingResults();
+      await loadOutboundMessages();
+    }
+
+    async function loadCompanyProfile() {
+      const company = await api('/company-profile');
+      state.company = company;
+      fillCompanyForm(company);
+    }
+
+    async function saveCompanyProfile(event) {
+      event.preventDefault();
+      const payload = {
+        company_name: ids('company_name').value.trim(),
+        legal_name: ids('company_name').value.trim(),
+        inn: null,
+        website: ids('website').value.trim() || null,
+        manager_name: ids('manager_name').value.trim(),
+        manager_position: ids('manager_position').value.trim(),
+        manager_phone: ids('manager_phone').value.trim(),
+        manager_email: ids('manager_email').value.trim(),
+        manager_messenger: ids('manager_messenger').value.trim() || null,
+        short_description: ids('short_description').value.trim(),
+        service_scope: ids('service_scope').value.split(',').map((item) => item.trim()).filter(Boolean),
+      };
+      state.company = await api('/company-profile', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      fillCompanyForm(state.company);
+      showStatus('Профиль компании сохранен и готов для генерации ответов.', 'success');
+    }
+
+    async function loadOutboundMailboxes() {
+      state.outboundMailboxes = await api('/mail/outbound-mailboxes');
+      renderOutboundMailboxOptions();
+    }
+
+    async function saveOutboundMailbox(event) {
+      event.preventDefault();
+      const payload = {
+        mailbox_name: ids('outbound_mailbox_name').value.trim(),
+        sender_email: ids('outbound_sender_email').value.trim(),
+        sender_name: ids('outbound_sender_name').value.trim() || null,
+        smtp_host: ids('outbound_smtp_host').value.trim(),
+        smtp_port: Number(ids('outbound_smtp_port').value || 465),
+        smtp_username: ids('outbound_smtp_username').value.trim(),
+        smtp_password: ids('outbound_smtp_password').value.trim(),
+        use_ssl: ids('outbound_use_ssl').checked,
+        use_starttls: ids('outbound_use_starttls').checked,
+        is_default: ids('outbound_is_default').checked,
+      };
+      await api('/mail/outbound-mailboxes', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      await loadOutboundMailboxes();
+      showStatus('Отдельный ящик отправки сохранен.', 'success');
+    }
+
+    async function testMailConnection() {
+      const payload = getMailPayload();
+      const profile = await api('/mail/connect/test', {
+        method: 'POST',
+        body: JSON.stringify({
+          provider: payload.provider,
+          access_token: payload.access_token,
+          login: payload.login,
+          password: payload.password,
+        }),
+      });
+      ids('mail-connection-hint').textContent = `Подключено: ${profile.display_name || profile.email} (${profile.provider})`;
+      showStatus(`Подключение к ${profile.provider} успешно подтверждено.`, 'success');
+    }
+
+    function getMailPayload() {
+      const provider = ids('provider').value;
+      const accessToken = ids('access_token').value.trim();
+      const login = ids('mail_login').value.trim() || null;
+      const query = ids('query').value.trim() || null;
+      const limit = Number(ids('limit').value || '{{ default_limit }}');
+      const unreadOnly = ids('unread_only').checked;
+      const yandexAuthMode = getYandexAuthMode();
+      state.provider = provider;
+      state.accessToken = accessToken;
+      state.mailLogin = login || '';
+      state.yandexAuthMode = yandexAuthMode;
+      return {
+        provider,
+        access_token: provider === 'yandex' ? (yandexAuthMode === 'oauth' ? accessToken : null) : accessToken,
+        login: provider === 'yandex' ? (yandexAuthMode === 'app_password' ? login : null) : null,
+        password: provider === 'yandex' ? (yandexAuthMode === 'app_password' ? accessToken : null) : null,
+        query,
+        limit,
+        unread_only: unreadOnly,
+      };
+    }
+
+    async function syncMessages(event) {
+      event.preventDefault();
+      const payload = getMailPayload();
+      const response = await api('/mail/messages/sync', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      ids('mail-connection-hint').textContent = `Синхронизирован ящик ${response.mailbox.email}. Писем в ответе: ${response.messages.length}.`;
+      showStatus(`Письма синхронизированы: ${response.messages.length}.`, 'success');
+      await loadMailboxes();
+      state.selectedMessage = null;
+      state.analysis = null;
+      await loadMessages(response.mailbox.id);
+    }
+
+    async function loadMailboxes() {
+      state.mailboxes = await api('/mail/mailboxes');
+      renderMailboxes();
+    }
+
+    async function loadMessages(forceMailboxId = null) {
+      const mailboxId = forceMailboxId ?? ids('mailbox-select').value;
+      const query = mailboxId ? `?mailbox_id=${encodeURIComponent(mailboxId)}` : '';
+      state.messages = await api(`/mail/messages${query}`);
+      if (state.selectedMessage) {
+        state.selectedMessage = state.messages.find((item) => item.id === state.selectedMessage.id) || null;
+      }
+      renderMessages();
+      renderSelectedMessage();
+      renderAnalysis();
+    }
+
+    async function loadProcessingResults() {
+      const mailboxId = ids('mailbox-select').value;
+      const query = mailboxId ? `?mailbox_id=${encodeURIComponent(mailboxId)}` : '';
+      state.processingResults = await api(`/mail/processing-results${query}`);
+      renderProcessingResults();
+    }
+
+    async function loadOutboundMessages() {
+      state.outboundMessages = await api('/mail/outbound-messages');
+      renderOutboundMessages();
+    }
+
+    async function selectMessage(messageId) {
+      state.selectedMessage = await api(`/mail/messages/${messageId}`);
+      state.analysis = state.selectedMessage.analysis_payload || null;
+      renderMessages();
+      renderSelectedMessage();
+      renderAnalysis();
+    }
+
+    async function analyzeSelectedMessage() {
+      if (!state.selectedMessage) {
+        return;
+      }
+      const payload = { our_company_id: state.company?.id || null };
+      state.analysis = await api(`/mail/messages/${state.selectedMessage.id}/analyze`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      state.selectedMessage = state.analysis.message;
+      renderMessages();
+      renderSelectedMessage();
+      renderAnalysis();
+      showStatus('Письмо разобрано, черновик ответа готов.', 'success');
+    }
+
+    async function actOnMessage(action) {
+      if (!state.selectedMessage) {
+        return;
+      }
+      const mailPayload = getMailPayload();
+      const payload = {
+        provider: ids('provider').value,
+        access_token: action === 'create_lead' ? null : (mailPayload.access_token || null),
+        login: action === 'create_lead' ? null : (mailPayload.login || null),
+        password: action === 'create_lead' ? null : (mailPayload.password || null),
+        action,
+        our_company_id: state.company?.id || null,
+      };
+      const response = await api(`/mail/messages/${state.selectedMessage.id}/actions`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      state.selectedMessage = response.message;
+      if (response.message.analysis_payload) {
+        state.analysis = response.message.analysis_payload;
+      }
+      renderMessages();
+      renderSelectedMessage();
+      renderAnalysis();
+      showStatus(response.detail, 'success');
+      if (response.lead) {
+        showStatus(`Лид создан: #${response.lead.id} ${response.lead.company_name || response.lead.email || ''}`.trim(), 'success');
+      }
+    }
+
+    async function runBatchProcess(event) {
+      event.preventDefault();
+      const payload = getMailPayload();
+      const batchPayload = {
+        ...payload,
+        our_company_id: state.company?.id || null,
+        outbound_mailbox_id: ids('batch_outbound_mailbox_id').value ? Number(ids('batch_outbound_mailbox_id').value) : null,
+        create_leads: ids('batch_create_leads').checked,
+        auto_send: ids('batch_auto_send').checked,
+        force_reprocess: ids('batch_force_reprocess').checked,
+      };
+      const response = await api('/mail/batch-process', {
+        method: 'POST',
+        body: JSON.stringify(batchPayload),
+      });
+      state.batchRun = response.batch_run;
+      state.processingResults = response.items.map((item) => item.processing_result);
+      state.messages = response.items.map((item) => item.message);
+      renderMessages();
+      renderSelectedMessage();
+      renderAnalysis();
+      renderProcessingResults();
+      ids('batch-summary').textContent = `Обработано ${response.batch_run.total_messages} писем: регистрации ${response.batch_run.registrations_count}, переходы ${response.batch_run.transitions_count}, ручной разбор ${response.batch_run.manual_review_count}, шум ${response.batch_run.noise_count}, лидов создано ${response.batch_run.leads_created}, черновиков ${response.batch_run.drafts_prepared}, отправлено ${response.batch_run.sent_count}.`;
+      await loadOutboundMessages();
+      showStatus('Пакетная обработка завершена.', 'success');
+    }
+
+    async function sendOutboundMessage(outboundMessageId, outboundMailboxId = null) {
+      await api(`/mail/outbound-messages/${outboundMessageId}/send`, {
+        method: 'POST',
+        body: JSON.stringify({ outbound_mailbox_id: outboundMailboxId }),
+      });
+      await loadProcessingResults();
+      await loadOutboundMessages();
+      showStatus('Письмо отправлено с отдельного ящика.', 'success');
+    }
+
+    async function copyReply() {
+      const value = ids('analysis-reply').value.trim();
+      if (!value) {
+        return;
+      }
+      await navigator.clipboard.writeText(value);
+      showStatus('Черновик ответа скопирован в буфер обмена.', 'success');
+    }
+
+    function getYandexAuthMode() {
+      return ids('yandex_auth_mode_password').checked ? 'app_password' : 'oauth';
+    }
+
+    function restoreOauthSession() {
+      const provider = sessionStorage.getItem('mail_oauth_provider');
+      const token = sessionStorage.getItem('mail_oauth_token');
+      const login = sessionStorage.getItem('mail_oauth_login');
+      const message = sessionStorage.getItem('mail_oauth_message');
+      const status = sessionStorage.getItem('mail_oauth_status');
+
+      if (provider === 'yandex' && token) {
+        ids('provider').value = 'yandex';
+        ids('yandex_auth_mode_oauth').checked = true;
+        ids('access_token').value = token;
+        ids('mail_login').value = login || '';
+      }
+
+      if (message) {
+        showStatus(message, status === 'error' ? 'error' : 'success');
+        sessionStorage.removeItem('mail_oauth_message');
+        sessionStorage.removeItem('mail_oauth_status');
+      }
+    }
+
+    function startYandexOauth() {
+      if (!yandexOauthEnabled) {
+        showStatus('Yandex OAuth пока не настроен на сервере.', 'error');
+        return;
+      }
+      window.location.href = yandexOauthStartUrl;
+    }
+
+    async function logout() {
+      const response = await fetch('/auth/logout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken,
+        },
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const payload = await response.json();
+      window.location.replace(payload.redirect_to || loginUrl);
+    }
+
+    function triageClass(value) {
+      if (value === 'registration') return 'bg-pine/10 text-pine';
+      if (value === 'transition') return 'bg-clay/10 text-clay';
+      if (value === 'manual_review') return 'bg-ink/10 text-ink';
+      return 'bg-line/40 text-ink/70';
+    }
+
+    function outboundStatusClass(value) {
+      if (value === 'sent') return 'bg-pine/10 text-pine';
+      if (value === 'failed') return 'bg-clay/10 text-clay';
+      if (value === 'draft' || value === 'queued') return 'bg-ink/10 text-ink';
+      return 'bg-line/40 text-ink/70';
+    }
+
+    function formatDate(value) {
+      if (!value) {
+        return 'Дата не указана';
+      }
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        return value;
+      }
+      return new Intl.DateTimeFormat('ru-RU', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }).format(date);
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    ids('company-form').addEventListener('submit', (event) => {
+      saveCompanyProfile(event).catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('outbound-mailbox-form').addEventListener('submit', (event) => {
+      saveOutboundMailbox(event).catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('mail-form').addEventListener('submit', (event) => {
+      syncMessages(event).catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('batch-form').addEventListener('submit', (event) => {
+      runBatchProcess(event).catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('provider').addEventListener('change', updateMailAuthFields);
+    ids('yandex_auth_mode_oauth').addEventListener('change', updateMailAuthFields);
+    ids('yandex_auth_mode_password').addEventListener('change', updateMailAuthFields);
+    ids('yandex-oauth-btn').addEventListener('click', startYandexOauth);
+    ids('test-connection-btn').addEventListener('click', () => {
+      testMailConnection().catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('mailbox-select').addEventListener('change', () => {
+      loadMessages().catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('reload-messages-btn').addEventListener('click', () => {
+      loadMessages().catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('reload-processing-results-btn').addEventListener('click', () => {
+      loadProcessingResults().catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('reload-outbound-messages-btn').addEventListener('click', () => {
+      loadOutboundMessages().catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('analyze-btn').addEventListener('click', () => {
+      analyzeSelectedMessage().catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('mark-read-btn').addEventListener('click', () => {
+      actOnMessage('mark_read').catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('archive-btn').addEventListener('click', () => {
+      actOnMessage('archive').catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('create-lead-btn').addEventListener('click', () => {
+      actOnMessage('create_lead').catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('copy-reply-btn').addEventListener('click', () => {
+      copyReply().catch((error) => showStatus(error.message, 'error'));
+    });
+    ids('logout-btn').addEventListener('click', () => {
+      logout().catch((error) => showStatus(error.message, 'error'));
+    });
+
+    restoreOauthSession();
+    updateMailAuthFields();
+    bootstrap().catch((error) => showStatus(error.message, 'error'));
+  </script>
+</body>
+</html>

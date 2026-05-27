@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ app_title }} · Настройка защиты</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['IBM Plex Sans', 'ui-sans-serif', 'system-ui'],
+            display: ['Space Grotesk', 'ui-sans-serif', 'system-ui'],
+          },
+          colors: {
+            ink: '#10243e',
+            clay: '#d96b42',
+            pine: '#0d6b61',
+            mist: '#edf3f1',
+            line: '#c9d7d1',
+          },
+          boxShadow: {
+            panel: '0 18px 48px rgba(16, 36, 62, 0.12)',
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background:
+        radial-gradient(circle at top left, rgba(217, 107, 66, 0.18), transparent 26rem),
+        radial-gradient(circle at top right, rgba(13, 107, 97, 0.18), transparent 22rem),
+        linear-gradient(180deg, #f8fbfa 0%, #edf3f1 100%);
+    }
+  </style>
+</head>
+<body class="font-sans text-ink">
+  <main class="mx-auto flex min-h-screen max-w-6xl items-center px-4 py-8 md:px-6">
+    <div class="grid w-full gap-6 lg:grid-cols-[1.1fr_500px]">
+      <section class="rounded-lg border border-ink/10 bg-white/80 p-6 shadow-panel backdrop-blur md:p-8">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-pine">Первичный hardening</p>
+        <h1 class="mt-4 font-display text-3xl font-bold md:text-5xl">Настройка защищенного входа</h1>
+        <p class="mt-4 max-w-2xl text-sm leading-7 text-ink/75 md:text-base">
+          Перед первым входом создайте администратора, включите TOTP и закройте доступ к кабинету, API и документации одной учетной записью.
+        </p>
+        <ol class="mt-6 grid gap-3 text-sm text-ink/70">
+          <li class="rounded-lg border border-line bg-mist/70 px-4 py-3">1. Добавьте секрет ниже в Google Authenticator, Microsoft Authenticator или 1Password.</li>
+          <li class="rounded-lg border border-line bg-mist/70 px-4 py-3">2. Задайте логин и длинный пароль администратора.</li>
+          <li class="rounded-lg border border-line bg-mist/70 px-4 py-3">3. Введите 6-значный код из приложения и завершите настройку.</li>
+        </ol>
+      </section>
+
+      <section class="rounded-lg border border-ink/10 bg-white p-6 shadow-panel md:p-8">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-ink/55">2FA bootstrap</p>
+            <h2 class="mt-2 font-display text-2xl font-semibold">Первый администратор</h2>
+          </div>
+          <a class="rounded-md border border-line px-3 py-2 text-sm font-semibold text-ink transition hover:border-pine hover:text-pine" href="/health">Health</a>
+        </div>
+
+        <div id="status-bar" class="mt-5 hidden rounded-lg px-4 py-3 text-sm font-medium"></div>
+
+        <div class="mt-5 rounded-lg border border-line bg-mist/70 p-4">
+          <p class="text-xs font-semibold uppercase tracking-[0.14em] text-ink/55">TOTP secret</p>
+          <p id="totp-secret" class="mt-2 break-all font-mono text-sm text-ink">{{ totp_secret }}</p>
+          <p class="mt-4 text-xs font-semibold uppercase tracking-[0.14em] text-ink/55">otpauth URI</p>
+          <textarea id="otpauth-uri" rows="4" class="mt-2 w-full rounded-md border border-line bg-white px-3 py-2 text-xs text-ink" readonly></textarea>
+          <button id="copy-uri-btn" class="mt-3 rounded-md border border-line bg-white px-3 py-2 text-sm font-semibold text-ink transition hover:border-pine hover:text-pine" type="button">Скопировать otpauth URI</button>
+        </div>
+
+        <form id="setup-form" class="mt-5 space-y-4">
+          <div>
+            <label class="text-xs font-semibold uppercase tracking-[0.14em] text-ink/55" for="username">Логин администратора</label>
+            <input id="username" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm" autocomplete="username" required>
+          </div>
+          <div>
+            <label class="text-xs font-semibold uppercase tracking-[0.14em] text-ink/55" for="password">Пароль</label>
+            <input id="password" type="password" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm" autocomplete="new-password" required>
+            <p class="mt-2 text-xs leading-5 text-ink/55">Минимум 12 символов, хотя бы одна буква и одна цифра.</p>
+          </div>
+          <div>
+            <label class="text-xs font-semibold uppercase tracking-[0.14em] text-ink/55" for="totp_code">Код из приложения</label>
+            <input id="totp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm tracking-[0.28em]" placeholder="123456" required>
+          </div>
+          <button class="w-full rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-pine" type="submit">Включить защищенный вход</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const setupToken = {{ setup_token | tojson }};
+    const totpSecret = {{ totp_secret | tojson }};
+    const totpIssuer = {{ totp_issuer | tojson }};
+    const totpDigits = {{ totp_digits | tojson }};
+    const totpPeriod = {{ totp_period_seconds | tojson }};
+    const csrfToken = {{ csrf_token | tojson }};
+
+    function buildOtpAuthUri() {
+      const username = document.getElementById('username').value.trim() || 'admin';
+      const label = encodeURIComponent(`${totpIssuer}:${username}`);
+      const issuer = encodeURIComponent(totpIssuer);
+      return `otpauth://totp/${label}?secret=${encodeURIComponent(totpSecret)}&issuer=${issuer}&algorithm=SHA1&digits=${totpDigits}&period=${totpPeriod}`;
+    }
+
+    function renderOtpAuthUri() {
+      document.getElementById('otpauth-uri').value = buildOtpAuthUri();
+    }
+
+    function showStatus(message, kind = 'info') {
+      const bar = document.getElementById('status-bar');
+      const classes = {
+        info: 'border border-line bg-white text-ink',
+        success: 'bg-pine text-white',
+        error: 'bg-clay text-white',
+      };
+      bar.className = `mt-5 rounded-lg px-4 py-3 text-sm font-medium ${classes[kind] || classes.info}`;
+      bar.textContent = message;
+      bar.classList.remove('hidden');
+    }
+
+    async function submitSetup(event) {
+      event.preventDefault();
+      const response = await fetch('/auth/setup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken,
+        },
+        body: JSON.stringify({
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value,
+          totp_code: document.getElementById('totp_code').value.trim(),
+          setup_token: setupToken,
+        }),
+      });
+      if (!response.ok) {
+        let detail = `HTTP ${response.status}`;
+        try {
+          const payload = await response.json();
+          detail = payload.detail || detail;
+        } catch (error) {
+          detail = await response.text();
+        }
+        throw new Error(detail);
+      }
+      const payload = await response.json();
+      window.location.replace(payload.redirect_to || '/');
+    }
+
+    async function copyOtpAuthUri() {
+      await navigator.clipboard.writeText(document.getElementById('otpauth-uri').value);
+      showStatus('otpauth URI скопирован.', 'success');
+    }
+
+    document.getElementById('username').addEventListener('input', renderOtpAuthUri);
+    document.getElementById('copy-uri-btn').addEventListener('click', () => {
+      copyOtpAuthUri().catch((error) => showStatus(error.message, 'error'));
+    });
+    document.getElementById('setup-form').addEventListener('submit', (event) => {
+      submitSetup(event).catch((error) => showStatus(error.message, 'error'));
+    });
+
+    renderOtpAuthUri();
+  </script>
+</body>
+</html>

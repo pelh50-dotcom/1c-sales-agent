@@ -1,0 +1,14 @@
+.env
+.venv
+.pytest_cache
+__pycache__
+*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+.DS_Store
+tests
+google_apps_script
+landing_express_audit_combat_v2.html
+landing_franchisee_services_v2.html
+macos_app

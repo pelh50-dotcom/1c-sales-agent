@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ app_title }} · Вход</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['IBM Plex Sans', 'ui-sans-serif', 'system-ui'],
+            display: ['Space Grotesk', 'ui-sans-serif', 'system-ui'],
+          },
+          colors: {
+            ink: '#10243e',
+            clay: '#d96b42',
+            pine: '#0d6b61',
+            mist: '#edf3f1',
+            line: '#c9d7d1',
+          },
+          boxShadow: {
+            panel: '0 18px 48px rgba(16, 36, 62, 0.12)',
+          },
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background:
+        radial-gradient(circle at top left, rgba(217, 107, 66, 0.18), transparent 26rem),
+        radial-gradient(circle at top right, rgba(13, 107, 97, 0.18), transparent 22rem),
+        linear-gradient(180deg, #f8fbfa 0%, #edf3f1 100%);
+    }
+  </style>
+</head>
+<body class="font-sans text-ink">
+  <main class="mx-auto flex min-h-screen max-w-6xl items-center px-4 py-8 md:px-6">
+    <div class="grid w-full gap-6 lg:grid-cols-[1.2fr_460px]">
+      <section class="rounded-lg border border-ink/10 bg-white/80 p-6 shadow-panel backdrop-blur md:p-8">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-pine">Закрытый внутренний кабинет</p>
+        <h1 class="mt-4 font-display text-3xl font-bold md:text-5xl">{{ app_title }}</h1>
+        <p class="mt-4 max-w-2xl text-sm leading-7 text-ink/75 md:text-base">
+          Доступ к рабочему кабинету, API и документации теперь идет только через учетную запись администратора и одноразовый TOTP-код.
+        </p>
+        <div class="mt-6 grid gap-3 text-sm text-ink/70">
+          <div class="rounded-lg border border-line bg-mist/70 px-4 py-3">Пароль администратора хранится в виде PBKDF2-хеша.</div>
+          <div class="rounded-lg border border-line bg-mist/70 px-4 py-3">После серии неудачных попыток вход временно блокируется.</div>
+          <div class="rounded-lg border border-line bg-mist/70 px-4 py-3">Swagger, OpenAPI и браузерный кабинет закрыты той же сессией.</div>
+        </div>
+      </section>
+
+      <section class="rounded-lg border border-ink/10 bg-white p-6 shadow-panel md:p-8">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-ink/55">Авторизация</p>
+            <h2 class="mt-2 font-display text-2xl font-semibold">Вход по 2FA</h2>
+          </div>
+          <a class="rounded-md border border-line px-3 py-2 text-sm font-semibold text-ink transition hover:border-pine hover:text-pine" href="/health">Health</a>
+        </div>
+
+        <div id="status-bar" class="mt-5 hidden rounded-lg px-4 py-3 text-sm font-medium"></div>
+
+        <form id="login-form" class="mt-5 space-y-4">
+          <div>
+            <label class="text-xs font-semibold uppercase tracking-[0.14em] text-ink/55" for="username">Логин</label>
+            <input id="username" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm" autocomplete="username" required>
+          </div>
+          <div>
+            <label class="text-xs font-semibold uppercase tracking-[0.14em] text-ink/55" for="password">Пароль</label>
+            <input id="password" type="password" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm" autocomplete="current-password" required>
+          </div>
+          <div>
+            <label class="text-xs font-semibold uppercase tracking-[0.14em] text-ink/55" for="totp_code">Код из приложения</label>
+            <input id="totp_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" class="mt-1 w-full rounded-md border border-line bg-white px-3 py-2.5 text-sm tracking-[0.28em]" placeholder="123456" required>
+          </div>
+          <button class="w-full rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-pine" type="submit">Войти</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const csrfToken = {{ csrf_token | tojson }};
+    const nextUrl = {{ next_url | tojson }};
+
+    function showStatus(message, kind = 'info') {
+      const bar = document.getElementById('status-bar');
+      const classes = {
+        info: 'border border-line bg-white text-ink',
+        success: 'bg-pine text-white',
+        error: 'bg-clay text-white',
+      };
+      bar.className = `mt-5 rounded-lg px-4 py-3 text-sm font-medium ${classes[kind] || classes.info}`;
+      bar.textContent = message;
+      bar.classList.remove('hidden');
+    }
+
+    async function login(event) {
+      event.preventDefault();
+      const response = await fetch('/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfToken,
+        },
+        body: JSON.stringify({
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value,
+          totp_code: document.getElementById('totp_code').value.trim(),
+          next_url: nextUrl,
+        }),
+      });
+      if (!response.ok) {
+        let detail = `HTTP ${response.status}`;
+        try {
+          const payload = await response.json();
+          detail = payload.detail || detail;
+        } catch (error) {
+          detail = await response.text();
+        }
+        throw new Error(detail);
+      }
+      const payload = await response.json();
+      window.location.replace(payload.redirect_to || '/');
+    }
+
+    document.getElementById('login-form').addEventListener('submit', (event) => {
+      login(event).catch((error) => showStatus(error.message, 'error'));
+    });
+  </script>
+</body>
+</html>
